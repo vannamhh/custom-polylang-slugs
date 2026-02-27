@@ -3,9 +3,9 @@
  * Plugin Name: Custom Polylang Slugs
  * Plugin URI: 
  * Description: Custom URL slugs for Polylang plugin
- * Version: 1.0.0
- * Author: Van Nam
- * Author URI: https://wpmasterynow.com
+ * Version: 1.1.0
+ * Author: VN
+ * Author URI: https://ztavi.com
  * License: GPL v2 or later
  * Text Domain: custom-polylang-slugs
  */
@@ -16,6 +16,19 @@ class Custom_Polylang_Slugs {
     private static $instance = null;
     private $slugs;
     private $option_name = 'custom_polylang_slugs_settings';
+    
+    /**
+     * Post types to exclude from slug translation.
+     * These are internal/system post types (e.g. Elementor) that should not
+     * be processed by Polylang or have their slugs rewritten.
+     */
+    private $excluded_post_types = array(
+        'elementor_library',
+        'ae_global_templates',
+        'e-landing-page',
+        'elementor_font',
+        'elementor_icons',
+    );
     
     public static function get_instance() {
         if (null === self::$instance) {
@@ -41,6 +54,13 @@ class Custom_Polylang_Slugs {
         add_filter('post_type_link', array($this, 'translate_cpt_slug'), 10, 2);
         add_action('registered_post_type', array($this, 'register_post_type_urls'), 10, 2);
         add_action('init', array($this, 'register_url_rewrites'), 999);
+    }
+    
+    /**
+     * Check if a post type should be excluded from slug translation.
+     */
+    private function is_excluded_post_type($post_type) {
+        return in_array($post_type, $this->excluded_post_types, true);
     }
     
     public function add_admin_menu() {
@@ -81,6 +101,10 @@ class Custom_Polylang_Slugs {
         }
         
         $post_types = get_post_types(array('public' => true, '_builtin' => false), 'objects');
+        // Filter out excluded post types from the settings page
+        foreach ($this->excluded_post_types as $excluded) {
+            unset($post_types[$excluded]);
+        }
         $languages = pll_languages_list(array('fields' => 'slug'));
         $current_settings = get_option($this->option_name, array());
         ?>
@@ -144,6 +168,9 @@ class Custom_Polylang_Slugs {
     
     public function add_cpt_translations($post_types, $is_settings) {
         foreach ($this->slugs as $post_type => $translations) {
+            if ($this->is_excluded_post_type($post_type)) {
+                continue;
+            }
             $post_types[$post_type] = $post_type;
         }
         return $post_types;
@@ -151,6 +178,10 @@ class Custom_Polylang_Slugs {
     
     public function translate_cpt_slug($post_link, $post) {
         if (!empty($post->post_type) && isset($this->slugs[$post->post_type])) {
+            if ($this->is_excluded_post_type($post->post_type)) {
+                return $post_link;
+            }
+            
             $lang = pll_get_post_language($post->ID);
             if (!$lang) {
                 $lang = pll_default_language();
@@ -166,11 +197,25 @@ class Custom_Polylang_Slugs {
 
     public function register_post_type_urls($post_type, $args) {
         if (isset($this->slugs[$post_type])) {
+            if ($this->is_excluded_post_type($post_type)) {
+                return;
+            }
+            
             global $wp_post_types;
+            
+            // pll_current_language() may not be available during registered_post_type hook
+            if (!function_exists('pll_current_language')) {
+                return;
+            }
+            
             $lang = pll_current_language();
             
-            if (!$lang) {
+            if (!$lang && function_exists('pll_default_language')) {
                 $lang = pll_default_language();
+            }
+            
+            if (!$lang) {
+                return;
             }
 
             if (isset($this->slugs[$post_type][$lang])) {
@@ -183,6 +228,10 @@ class Custom_Polylang_Slugs {
         global $wp_rewrite;
         
         foreach ($this->slugs as $post_type => $translations) {
+            if ($this->is_excluded_post_type($post_type)) {
+                continue;
+            }
+            
             foreach ($translations as $lang => $translated_slug) {
                 if ($lang === 'en') {
                     add_rewrite_rule(
