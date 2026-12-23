@@ -1,12 +1,13 @@
 <?php
 /**
  * Plugin Name: Custom Polylang Slugs
- * Plugin URI: 
+ * Plugin URI: https://github.com/vannamhh/custom-polylang-slugs
  * Description: Custom URL slugs for Polylang plugin
  * Version: 1.1.0
- * Author: VN
- * Author URI: https://ztavi.com
- * License: GPL v2 or later
+ * Author: Hoang Nam
+ * Author URI: https://github.com/vannamhh
+ * License: GPL-2.0-or-later
+ * License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  * Text Domain: custom-polylang-slugs
  */
 
